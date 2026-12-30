@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { sfx } from '../../../lib/sound';
+import Pic from '../../../components/ui/Pic.jsx';
 import { contest } from '../../../content/contest.js';
 import { useRemaining } from '../../../arena/live/useRemaining';
 
@@ -142,7 +143,7 @@ export function TestQuestion({ test, reports, at = 0, onAt }) {
         </ul>
       )}
 
-      <div className="mx-auto max-h-[28vh] w-full max-w-[980px] overflow-y-auto rounded-md border border-line border-t-[3px] border-t-action bg-surface px-6 py-4 text-center font-display text-xl font-bold leading-snug lg:text-2xl">{q.text}</div>
+      <div className="mx-auto max-h-[28vh] w-full max-w-[980px] overflow-y-auto rounded-md border border-line border-t-[3px] border-t-action bg-surface px-6 py-4 text-center font-display text-xl font-bold leading-snug lg:text-2xl">{q.text}{q.image && <Pic image={q.image} zoom className="mt-3 flex justify-center" imgClassName="max-h-[18vh] w-auto rounded-sm" />}</div>
 
       {entries ? (
         <div className="mx-auto grid w-full max-w-[980px] grid-cols-2 gap-2.5 max-md:grid-cols-1">
@@ -151,7 +152,10 @@ export function TestQuestion({ test, reports, at = 0, onAt }) {
             return (
               <div key={key} className={`flex min-h-[56px] items-center gap-3 rounded-md border-2 px-3 ${right ? 'border-success bg-success-soft' : 'border-line bg-surface'}`}>
                 <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xs font-mono text-base font-semibold ${right ? 'bg-success-ink text-white' : 'bg-alt'}`}>{key}</span>
-                <span className="text-base font-medium lg:text-lg">{text}</span>
+                <span className="flex min-w-0 flex-1 flex-col gap-1.5 py-1.5">
+                  {q.optionImages?.[key] && <Pic image={q.optionImages[key]} className="block" imgClassName="max-h-20 w-auto rounded-sm" />}
+                  <span className="text-base font-medium lg:text-lg">{text}</span>
+                </span>
               </div>
             );
           })}

@@ -28,6 +28,7 @@ function AppNav() {
         <NavLink
           key={item.to}
           to={item.to}
+          data-tour={item.to === ROUTES.start ? 'nav-start' : undefined}
           className={({ isActive }) => {
             const active = item.to === ROUTES.start ? pathname.startsWith('/contest') : item.to === ROUTES.admin ? pathname.startsWith('/admin') : isActive;
             return cn(linkBase, active ? 'bg-action-soft font-semibold text-action' : 'font-medium hover:bg-alt');

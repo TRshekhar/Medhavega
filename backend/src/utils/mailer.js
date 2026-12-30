@@ -28,7 +28,7 @@ function sendPasswordResetEmail(to, link) {
   const minutes = env.PASSWORD_RESET_EXPIRES_MIN;
   return sendMail({
     to,
-    subject: 'Reset your BrainBlitz password',
+    subject: 'Reset your Medhavega password',
     text: `Use this link to choose a new password (valid for ${minutes} minutes):\n\n${link}\n\nIf you did not ask for this, ignore this email.`,
     html: `<p>Use this link to choose a new password (valid for ${minutes} minutes):</p><p><a href="${link}">${link}</a></p><p>If you did not ask for this, ignore this email.</p>`,
   });

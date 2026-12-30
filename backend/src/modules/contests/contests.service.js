@@ -2,9 +2,11 @@ const crypto = require('node:crypto');
 const { env } = require('../../config/env');
 const { query, withTransaction } = require('../../db/pool');
 const { recordEventSafe } = require('../track/events');
+const images = require('../images/images.service');
 const { AppError } = require('../../utils/AppError');
 const { hashPassword } = require('../../utils/password');
 const { normalizeSettings, capacityOf } = require('./settings');
+const { playerLimitOf, assertWithinLimit } = require('../users/limits');
 
 // No 0/O/1/I so codes are easy to read out loud
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -64,7 +66,10 @@ async function insertQuestions(db, contestId, ids) {
        JOIN questions q ON q.question_id = t.qid`,
     [contestId, ids],
   );
+  await images.snapshot(db, contestId, ids);
 }
+
+const optionImagesOf = (m = {}) => ({ A: m.A ?? null, B: m.B ?? null, C: m.C ?? null, D: m.D ?? null });
 
 async function loadQuestions(contestId) {
   const { rows } = await query(
@@ -73,6 +78,7 @@ async function loadQuestions(contestId) {
       WHERE hq.contest_id = $1 ORDER BY hq.position`,
     [contestId],
   );
+  const imgs = await images.loadForHistory(contestId);
   return rows.map((r) => ({
     position: r.position,
     questionId: r.question_id,
@@ -80,6 +86,8 @@ async function loadQuestions(contestId) {
     questionType: r.question_type,
     difficulty: r.difficulty,
     timeLimitSeconds: r.time_limit_seconds,
+    image: imgs.get(r.question_id)?.Q ?? null,
+    optionImages: r.question_type === 'mcq' ? optionImagesOf(imgs.get(r.question_id)) : null,
   }));
 }
 
@@ -142,12 +150,15 @@ function recordFirstContest(userId) {
 async function createContest(userId, { title, contestType, deviceMode = 'multi', pin, questionIds, settings }) {
   const single = deviceMode === 'single'; // played on one screen: only title, times, team names and winner are kept
   if (!single) await assertQuestionsOwned({ query }, userId, questionIds);
+  const limit = await playerLimitOf(userId);
+  const normalized = normalizeSettings(contestType, settings, limit);
+  if (!single) assertWithinLimit(contestType, normalized, limit); // a single screen has no joining players
   const id = await insertContest({
     userId,
     type: contestType,
     deviceMode,
     title,
-    settings: normalizeSettings(contestType, settings),
+    settings: normalized,
     pinHash: single ? null : await hashPassword(pin),
     questionIds: single ? [] : questionIds,
   });
@@ -187,7 +198,9 @@ async function updateContest(userId, id, patch) {
     throw new AppError(400, 'Single-screen contests have no PIN and keep no questions', 'VALIDATION');
   }
 
-  const settings = normalizeSettings(row.contest_type, { ...row.settings, ...(patch.settings ?? {}) });
+  const limit = await playerLimitOf(userId);
+  const settings = normalizeSettings(row.contest_type, { ...row.settings, ...(patch.settings ?? {}) }, limit);
+  if (row.device_mode !== 'single') assertWithinLimit(row.contest_type, settings, limit);
   const pinHash = patch.pin ? await hashPassword(patch.pin) : null;
 
   await withTransaction(async (db) => {
@@ -220,12 +233,15 @@ async function duplicateContest(userId, id, { title, pin }) {
   const questionIds = rows.map((r) => r.question_id);
   await assertQuestionsOwned({ query }, userId, questionIds); // some may have been deleted since
 
+  const limit = await playerLimitOf(userId);
+  const copied = normalizeSettings(row.contest_type, row.settings, limit);
+  if (row.device_mode !== 'single') assertWithinLimit(row.contest_type, copied, limit); // the limit may have been lowered since
   const newId = await insertContest({
     userId,
     type: row.contest_type,
     deviceMode: row.device_mode, // a copy is played the same way (and counted the same way) as the original
     title: (title ?? `${row.title} (copy)`).slice(0, 100),
-    settings: normalizeSettings(row.contest_type, row.settings),
+    settings: copied,
     pinHash: row.device_mode === 'single' ? null : pin ? await hashPassword(pin) : row.join_pin_hash, // no pin given -> same pin as the original
     questionIds,
   });

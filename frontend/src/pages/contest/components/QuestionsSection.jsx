@@ -1,3 +1,5 @@
+import Pic from '../../../components/ui/Pic.jsx';
+import { pictureCount } from '../../../utils/imageUrl';
 import { useMemo, useState } from 'react';
 import Button from '../../../components/ui/Button.jsx';
 import Card from '../../../components/ui/Card.jsx';
@@ -94,7 +96,7 @@ export default function QuestionsSection() {
   async function keepOnDevice(question) {
     try {
       await moveToDevice(question);
-      toast(copy.keptOnDevice);
+      toast(pictureCount(question) > 0 ? copy.keptWithoutPictures : copy.keepOnDevice);
     } catch (failure) {
       toast(failure.message || copy.keepError);
     }
@@ -221,12 +223,14 @@ export default function QuestionsSection() {
               <li key={question.id} className="flex flex-col gap-3 border-b border-line px-5 py-4 last:border-b-0 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex min-w-0 flex-col gap-2">
                   <p className="break-words font-semibold">{question.questionText}</p>
+                  {question.image && <Pic image={question.image} zoom className="block" imgClassName="max-h-20 w-auto rounded-sm border border-line" />}
                   <div className="flex flex-wrap gap-2">
                     {question.origin === 'local' ? <Chip tone="warn">{copy.notUploaded}</Chip> : <Chip tone="success">{copy.uploaded}</Chip>}
                     <Chip tone="neutral">{labelOf(copy.types, question.questionType)}</Chip>
                     {question.difficulty && <Chip tone={tone[question.difficulty] || 'neutral'}>{labelOf(copy.difficulties, question.difficulty)}</Chip>}
                     {question.category && <Chip tone="neutral">{question.category}</Chip>}
                     {question.defaultTimeSeconds && <Chip tone="neutral">{question.defaultTimeSeconds}s</Chip>}
+                    {pictureCount(question) > 0 && <Chip tone="neutral">{copy.pictures(pictureCount(question))}</Chip>}
                   </div>
                 </div>
 

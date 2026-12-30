@@ -1,11 +1,12 @@
 const jwt = require('jsonwebtoken');
 const { env } = require('../config/env');
 
-const ISSUER = 'brainblitz';
+const ISSUER = 'medhavega';
+const LEGACY_ISSUER = 'brainblitz'; // tokens signed before the rename stay valid until they expire
 const sign = (payload, secret, expiresIn) => jwt.sign(payload, secret, { expiresIn, issuer: ISSUER });
 
 function verify(token, secret, typ) {
-  const payload = jwt.verify(token, secret, { issuer: ISSUER });
+  const payload = jwt.verify(token, secret, { issuer: [ISSUER, LEGACY_ISSUER] });
   // The `typ` claim stops one kind of token being used as another.
   if (payload.typ !== typ) throw new jwt.JsonWebTokenError('wrong token type');
   return payload;

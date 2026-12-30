@@ -1,4 +1,4 @@
-# BrainBlitz backend
+# Medhavega backend
 
 Node.js 22 (CommonJS) · Express 4 · Socket.io 4 · PostgreSQL.
 REST handles accounts, questions, profile, contests and history. Socket.io runs live contests in two modes: **versus** (organizer + Team A + Team B) and **test** (no teams).
@@ -8,7 +8,7 @@ REST handles accounts, questions, profile, contests and history. Socket.io runs 
 ```bash
 npm install
 cp .env.example .env        # fill in DATABASE_URL, JWT secrets, etc.
-createdb brainblitz         # or any database named in DATABASE_URL
+createdb medhavega         # or any database named in DATABASE_URL
 npm run migrate             # applies ../database/schema.sql, then ../database/migrations/*.sql
 npm start                   # or: npm run dev
 ```
@@ -40,14 +40,14 @@ Every setting lives in `.env` (validated at boot by `src/config/env.js`; the ser
 ## Socket events
 
 Organizer → server (all acked with `{ok, data}` or `{ok:false, error:{code,message}}`):
-`admin:open`, `admin:duplicate`, `admin:myContests`, `admin:state`, `admin:approve`, `admin:approveAll`, `admin:reject`, `admin:setJoinOpen`, `admin:kick`, `admin:moveTeam`, `admin:start`, `admin:next`, `admin:setTime {seconds | deltaSeconds}`, `admin:updateSettings`, `admin:getAnswers`, `admin:end`.
+`admin:open`, `admin:duplicate`, `admin:myContests`, `admin:state`, `admin:approve`, `admin:approveAll`, `admin:reject`, `admin:setJoinOpen`, `admin:kick`, `admin:moveTeam`, `admin:start`, `admin:next`, `admin:pause`, `admin:resume`, `admin:start {test}` (self-paced test), `admin:hands`, `admin:lowerHand`, `admin:lowerAllHands`, `admin:setTime {seconds | deltaSeconds}`, `admin:updateSettings`, `admin:getAnswers`, `admin:end` (alias `admin:close`).
 
 Server → organizer:
-`join:request`, `join:request:withdrawn`, `participant:joined|state|kicked|left`, `participants:list`, `teams:updated`, `contest:started`, `question:countdown|show|time|result`, `answer:live`, `settings:updated`, `join:state`, `contest:ended`.
+`join:request`, `join:request:withdrawn`, `participant:joined|state|kicked|left`, `participants:list`, `teams:updated`, `hand:raised|lowered`, `test:state|time`, `participant:progress`, `question:reported`, `contest:started|paused|resumed`, `question:countdown|show|time|result`, `answer:live`, `settings:updated`, `join:state`, `contest:ended`.
 
-Player → server: `player:join {code,name,pin}`, `player:rejoin`, `player:state`, `player:leave`, `answer:submit {questionIndex, answer}`, `time:sync`.
+Player → server: `player:join {code,name,pin}`, `player:rejoin`, `player:state`, `player:leave`, `answer:submit {questionIndex, answer}`, `test:focus`, `test:finish`, `question:report`, `hand:raise {message?}`, `hand:lower`, `time:sync`.
 
-Server → player: `join:approved {token,state}`, `join:rejected`, `kicked`, `replaced`, `team:changed`, `question:countdown|show|time|result`, `answer:locked {questionIndex, reason}`, `contest:ended {reason, resultsUrl, results}`.
+Server → player: `join:approved {token,state}`, `join:rejected`, `kicked`, `replaced`, `team:changed`, `hand:state`, `test:state|time|locked`, `contest:paused|resumed`, `question:countdown|show|time|result`, `answer:locked {questionIndex, reason}`, `contest:ended {reason, resultsUrl, results}`.
 
 Phases: lobby → countdown → question → review → ended. All times are epoch ms plus `serverNow`, so clients correct for clock offset.
 

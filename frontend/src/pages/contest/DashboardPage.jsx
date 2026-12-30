@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import PageHeader from '../../components/ui/PageHeader.jsx';
 import Container from '../../components/ui/Container.jsx';
@@ -13,6 +13,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../hooks/useToast';
 import { useAccountPrefs } from '../../hooks/useAccountPrefs';
 import { pickDefaults } from '../../utils/accountPrefs';
+import { playerLimit, testMax, teamMax, clampSetup } from '../../utils/playerLimit';
 import { useApi } from '../../hooks/useApi';
 import { createContest } from '../../services/contests';
 import { saveGrading } from '../../utils/gradingSetting';
@@ -37,6 +38,18 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const { mode, setMode, seconds, name, setName, questionIds, setQuestionIds, setup, setSetup, setCreated } = useContest();
   const isMulti = mode === 'multi';
+  // The server limit applies to many-device contests (a single screen has no joining players).
+  const limit = playerLimit(user);
+  const testHigh = testMax(user);
+  const teamHigh = teamMax(user);
+  // A saved default (or a lowered limit) can be above the limit: bring it down so the form starts valid.
+  useEffect(() => {
+    setSetup((current) => {
+      const next = clampSetup(current, user);
+      return next.maxParticipants === current.maxParticipants && next.teamSize === current.teamSize ? current : next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.maxParticipants]);
   // On a single device only Versus is offered, and there is nobody to join, so no PIN is asked for.
   const contestType = isMulti ? setup.contestType : 'versus';
   const isTest = contestType === 'test';
@@ -70,11 +83,16 @@ export default function DashboardPage() {
     const pin = setup.pin.trim();
     if (isMulti && (pin.length < setupCopy.pinLimits.min || pin.length > setupCopy.pinLimits.max)) next.pin = copy.errors.pin(setupCopy.pinLimits.min, setupCopy.pinLimits.max);
     if (isTest) {
-      const { min: low, max: high } = setupCopy.playerLimits;
-      if (!inRange(setup.maxParticipants, low, high)) next.maxParticipants = copy.errors.players(low, high);
+      const low = setupCopy.playerLimits.min;
+      const high = isMulti ? testHigh : setupCopy.playerLimits.max;
+      if (!inRange(setup.maxParticipants, low, high)) {
+        next.maxParticipants = whole(setup.maxParticipants) && Number(setup.maxParticipants) > high && isMulti ? copy.errors.playersOverLimit(limit) : copy.errors.players(low, high);
+      }
     } else {
-      const { min: low, max: high } = setupCopy.teamLimits;
-      if (isMulti && !inRange(setup.teamSize, low, high)) next.teamSize = copy.errors.players(low, high);
+      const low = setupCopy.teamLimits.min;
+      if (isMulti && !inRange(setup.teamSize, low, teamHigh)) {
+        next.teamSize = whole(setup.teamSize) && Number(setup.teamSize) > teamHigh ? copy.errors.teamsOverLimit(limit, teamHigh) : copy.errors.players(low, teamHigh);
+      }
       if (setup.teamNames.some((team) => !team.trim() || team.trim().length > setupCopy.teamNameMax)) next.teamNames = copy.errors.teamName;
     }
     if (chosenIds.length === 0) next.questions = true;
@@ -126,7 +144,9 @@ export default function DashboardPage() {
         navigate(isMulti ? ROUTES.scan : ROUTES.arena);
       }
     } catch (error) {
-      setServerError(pending.length ? copy.errors.upload(error.message) : error.message);
+      // The server refuses a contest bigger than the account's limit (403 PLAYER_LIMIT).
+      if (error?.code === 'PLAYER_LIMIT' && error.details?.limit) setServerError(copy.errors.playerLimit(error.details.limit, error.details.requested ?? '?'));
+      else setServerError(pending.length ? copy.errors.upload(error.message) : error.message);
       setProgress('');
       setBusy('');
       bank.reload();
@@ -149,6 +169,7 @@ export default function DashboardPage() {
         <div className="grid items-start gap-4 md:grid-cols-2">
           <Card className="flex flex-col gap-4">
             <h2 className="text-lg">{setupCopy.title}</h2>
+            <div data-tour="setup-name">
             <Input
               id="contest-name"
               label={copy.name}
@@ -162,14 +183,16 @@ export default function DashboardPage() {
               hint={copy.nameHint}
               error={errors.name}
             />
+            </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5" data-tour="setup-type">
               <span className="text-sm font-semibold">{setupCopy.type}</span>
               <div role="group" aria-label={setupCopy.type} className="grid grid-cols-2 gap-2">
                 {setupCopy.types.map((item) => (
                   <button
                     key={item.key}
                     type="button"
+                    data-tour={`type-${item.key}`}
                     disabled={!isMulti && item.key !== 'versus'}
                     aria-pressed={contestType === item.key}
                     onClick={() => change('contestType')(item.key)}
@@ -186,6 +209,7 @@ export default function DashboardPage() {
             </div>
 
             {isMulti && (
+            <div data-tour="setup-pin">
             <Input
               id="contest-pin"
               label={setupCopy.pin}
@@ -196,11 +220,12 @@ export default function DashboardPage() {
               hint={setupCopy.pinHint}
               error={errors.pin}
             />
+            </div>
             )}
             {!isMulti && <p className="text-sm text-muted">{setupCopy.singleNote}</p>}
           </Card>
 
-          <Card className="flex flex-col gap-2">
+          <Card className="flex flex-col gap-2" data-tour={isTest ? 'setup-players' : 'setup-teams'}>
             <h2 className="text-lg">{isTest ? 'Players' : 'Teams'}</h2>
 
             {isTest ? (
@@ -210,12 +235,13 @@ export default function DashboardPage() {
                 inputMode="numeric"
                 value={setup.maxParticipants}
                 onChange={changeText('maxParticipants')}
+                hint={isMulti ? setupCopy.playerLimitHint(limit) : undefined}
                 error={errors.maxParticipants}
               />
             ) : (
               <>
                 {isMulti && (
-                  <Input id="contest-team-size" label={setupCopy.teamSize} inputMode="numeric" value={setup.teamSize} onChange={changeText('teamSize')} error={errors.teamSize} />
+                  <Input id="contest-team-size" label={setupCopy.teamSize} inputMode="numeric" value={setup.teamSize} onChange={changeText('teamSize')} hint={setupCopy.teamLimitHint(limit, teamHigh)} error={errors.teamSize} />
                 )}
                 <div className="grid gap-3 sm:grid-cols-2">
                   {[0, 1].map((index) => (
@@ -251,6 +277,7 @@ export default function DashboardPage() {
           </Card>
         </div>
 
+        <div data-tour="setup-questions">
         <QuestionPicker
           questions={all}
           loading={bank.loading}
@@ -263,6 +290,7 @@ export default function DashboardPage() {
           }}
           invalid={Boolean(errors.questions)}
         />
+        </div>
 
         {serverError && (
           <p role="alert" className="rounded-md bg-danger-soft px-4 py-3 text-sm text-danger">
@@ -276,7 +304,7 @@ export default function DashboardPage() {
         )}
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button sound="success" onClick={() => submit('next')} disabled={Boolean(busy)}>
+          <Button sound="success" data-tour="setup-create" onClick={() => submit('next')} disabled={Boolean(busy)}>
             {busy === 'next' ? copy.saving : isMulti ? copy.createQr : copy.createArena}
           </Button>
           <Button sound="success" variant="outline" onClick={() => submit('later')} disabled={Boolean(busy)}>

@@ -3,6 +3,9 @@
 const { env } = require('../config/env');
 const { query } = require('../db/pool');
 const { AppError } = require('../utils/AppError');
+const images = require('../modules/images/images.service');
+const { playerLimitOf, assertWithinLimit } = require('../modules/users/limits');
+const { normalizeSettings } = require('../modules/contests/settings');
 const { VersusContest } = require('./VersusContest');
 const { TestContest } = require('./TestContest');
 
@@ -84,11 +87,15 @@ class ContestManager {
     if (row.status !== 'scheduled') throw new AppError(409, `A ${row.status} contest cannot be opened`, 'BAD_STATE');
     if (!row.join_code || !row.join_pin_hash) throw new AppError(409, 'This contest has no join code or PIN', 'BAD_STATE');
 
+    // The organizer's player limit can be lowered after a contest was created: check it again before opening.
+    const playerLimit = await playerLimitOf(hostId);
+    assertWithinLimit(row.contest_type, normalizeSettings(row.contest_type, row.settings, playerLimit), playerLimit);
+
     const questions = await this.loadQuestions(id);
     if (!questions.length) throw new AppError(409, 'This contest has no questions', 'NO_QUESTIONS');
 
     const Klass = row.contest_type === 'versus' ? VersusContest : TestContest;
-    const contest = new Klass({ io: this.io, row, questions, onClosed: (c) => this.remove(c) });
+    const contest = new Klass({ io: this.io, row, questions, playerLimit, onClosed: (c) => this.remove(c) });
     this.byId.set(id, contest);
     this.byCode.set(contest.code, contest);
     return contest;
@@ -104,7 +111,12 @@ class ContestManager {
         WHERE hq.contest_id = $1 ORDER BY hq.position`,
       [contestId],
     );
+    const imgs = await images.loadForHistory(contestId);
     return rows.map((r) => ({
+      image: imgs.get(r.question_id)?.Q ?? null,
+      optionImages: r.question_type === 'mcq'
+        ? Object.fromEntries(['A', 'B', 'C', 'D'].map((k) => [k, imgs.get(r.question_id)?.[k] ?? null]))
+        : null,
       id: r.question_id,
       position: r.position,
       type: r.question_type,

@@ -6,11 +6,11 @@
 
 INSERT INTO users (email, password, name, question_quota)
 VALUES
-    ('teacher@brainblitz.dev',
+    ('teacher@medhavega.dev',
      '$2b$12$v8KsfFknyZgx4aOEHmFKl.8gFlF9mYFTsGCjxcrQqzRIQVEAKQGSG',
      'Demo Teacher',
      50),
-    ('priya@brainblitz.dev',
+    ('priya@medhavega.dev',
      '$2b$12$v8KsfFknyZgx4aOEHmFKl.8gFlF9mYFTsGCjxcrQqzRIQVEAKQGSG',
      'Priya Sharma',
      50)

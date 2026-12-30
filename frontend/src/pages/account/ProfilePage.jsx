@@ -86,6 +86,11 @@ export default function ProfilePage() {
                 {copy.quota}: {user.questionCount ?? 0} / {user.questionQuota}
               </p>
             )}
+            {user.maxParticipants != null && (
+              <p className="font-mono text-xs text-muted">
+                {copy.playerLimit}: {user.maxParticipants}
+              </p>
+            )}
             {since && (
               <p className="font-mono text-xs text-muted">
                 {copy.memberSince} {since}

@@ -6,9 +6,10 @@ const { hashPassword, verifyPassword, randomToken, sha256 } = require('../../uti
 const { signAccessToken, signRefreshToken, verifyRefreshToken } = require('../../utils/tokens');
 const { sendPasswordResetEmail } = require('../../utils/mailer');
 const { cleanSource, recordEventSafe } = require('../track/events');
+const { effectiveLimit } = require('../users/limits');
 
 const USER_COLS = `user_id, email, password, name, avatar_url, auth_provider, google_id,
-  question_quota, question_count, token_version, role, created_at`;
+  question_quota, question_count, token_version, role, max_participants, created_at`;
 
 const publicUser = (u) => ({
   id: u.user_id,
@@ -20,6 +21,7 @@ const publicUser = (u) => ({
   role: u.role,                       // 'user' | 'super_admin'
   questionQuota: u.question_quota,
   questionCount: u.question_count,
+  maxParticipants: effectiveLimit(u.max_participants), // players allowed in one contest he organizes
   createdAt: u.created_at,
 });
 

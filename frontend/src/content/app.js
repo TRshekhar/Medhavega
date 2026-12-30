@@ -57,6 +57,7 @@ export const app = {
     saved: 'Profile saved.',
     memberSince: 'Member since',
     quota: 'Questions used',
+    playerLimit: 'Players per contest',
     emailNote: 'Email cannot be changed here.',
     loadError: 'Could not load your profile.',
     errors: { name: 'Add your name.', email: 'Add a valid email address.' },

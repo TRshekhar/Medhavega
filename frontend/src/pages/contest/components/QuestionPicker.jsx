@@ -7,8 +7,10 @@ import { Input } from '../../../components/ui/Input.jsx';
 import { Empty, ErrorBlock, Loading } from '../../../components/ui/StateBlock.jsx';
 import { contest } from '../../../content/contest.js';
 import { ROUTES } from '../../../config/routes';
+import { pictureCount } from '../../../utils/imageUrl';
 
 const copy = contest.dashboard.picker;
+const questionsCopy = contest.questions;
 const types = contest.questions.types;
 const typeLabel = (key) => types.find((item) => item.key === key)?.label || key;
 
@@ -84,6 +86,7 @@ export default function QuestionPicker({ questions, loading, error, onRetry, val
                         <Chip tone="neutral">{typeLabel(question.questionType)}</Chip>
                         {question.difficulty && <Chip tone="neutral">{question.difficulty}</Chip>}
                         {question.defaultTimeSeconds && <Chip tone="neutral">{question.defaultTimeSeconds}s</Chip>}
+                        {pictureCount(question) > 0 && <Chip tone="neutral">{questionsCopy.pictures(pictureCount(question))}</Chip>}
                       </div>
                     </div>
                     {isChosen ? (

@@ -71,6 +71,80 @@
   function now() { return Date.now() + offset; }
   function syncClock(serverNow) { if (typeof serverNow === 'number') offset = serverNow - Date.now(); }
 
+  /* ---------- pictures in questions: { imageId, url, alt, width, height } ---------- */
+  var preloaded = [];
+  function safeUrl(url) {
+    return typeof url === 'string' && (/^https?:\/\//i.test(url) || (url.charAt(0) === '/' && url.charAt(1) !== '/')) ? url : null;
+  }
+  function imageUrls(q) {
+    var list = [];
+    if (q && q.image) list.push(q.image.url);
+    if (q && q.optionImages) Object.keys(q.optionImages).forEach(function (k) { if (q.optionImages[k]) list.push(q.optionImages[k].url); });
+    return list;
+  }
+  // Starts loading pictures early so a question never waits for them.
+  function preloadImages(urls) {
+    (urls || []).forEach(function (url) {
+      var src = safeUrl(url);
+      if (!src || preloaded.indexOf(src) !== -1) return;
+      preloaded.push(src);
+      var img = new Image();
+      img.decoding = 'async';
+      img.src = src;
+    });
+  }
+  function makeImage(image, className) {
+    var src = image && safeUrl(image.url);
+    if (!src) return null;
+    var img = document.createElement('img');
+    img.className = className;
+    img.src = src;
+    img.alt = image.alt || '';
+    if (image.width && image.height) { img.width = image.width; img.height = image.height; } // keeps the space reserved while it loads
+    img.decoding = 'async';
+    img.draggable = false;
+    img.addEventListener('error', function () {
+      var note = document.createElement('span');
+      note.className = 'img-fail';
+      note.textContent = 'The picture could not load. Try Refresh.';
+      if (img.parentNode) img.parentNode.replaceChild(note, img);
+    });
+    return img;
+  }
+  // The picture of a question, above its text. Tap it to see it larger.
+  function paintQuestionImage(figureId, image) {
+    var figure = $(figureId);
+    figure.textContent = '';
+    var img = makeImage(image, 'q-img');
+    figure.hidden = !img;
+    if (!img) return;
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'img-zoom';
+    button.setAttribute('aria-label', 'Enlarge the picture' + (image.alt ? ': ' + image.alt : ''));
+    button.appendChild(img);
+    button.addEventListener('click', function () { openImage(image); });
+    figure.appendChild(button);
+  }
+  function openImage(image) {
+    var src = safeUrl(image && image.url);
+    if (!src) return;
+    $('image-big').src = src;
+    $('image-big').alt = image.alt || '';
+    openDialog('image-dialog');
+  }
+  // The inside of an option button: its text, and its picture when it has one.
+  function fillOption(button, text, image) {
+    var body = document.createElement('span');
+    body.className = 'opt-body';
+    var img = makeImage(image, 'opt-img');
+    if (img) { body.appendChild(img); button.classList.add('has-image'); }
+    var label = document.createElement('span');
+    label.textContent = text;
+    body.appendChild(label);
+    button.appendChild(body);
+  }
+
   /* ---------- arena helpers ---------- */
   function scoreOf(v) { return v && typeof v === 'object' ? Number(v.score || 0) : Number(v || 0); }
   function readScores(teams) {
@@ -590,6 +664,7 @@
   }
 
   function onCountdown(payload) {
+    preloadImages(payload.preload);
     lastNumber = null;
     syncClock(payload.serverNow);
     stopTimer();
@@ -612,6 +687,7 @@
     stopTimer();
     $('q-number').textContent = 'Question ' + q.number + (q.total ? ' of ' + q.total : '');
     $('q-text').textContent = q.text;
+    paintQuestionImage('q-image', q.image);
     $('q-status').textContent = '';
     $('q-bubble').hidden = true;
     var box = $('q-options');
@@ -636,10 +712,8 @@
         var letter = document.createElement('span');
         letter.className = 'letter';
         letter.textContent = entry[0];
-        var text = document.createElement('span');
-        text.textContent = entry[1];
         button.appendChild(letter);
-        button.appendChild(text);
+        fillOption(button, entry[1], q.optionImages && q.optionImages[entry[0]]);
         button.disabled = Boolean(myAnswer || locked);
         button.addEventListener('click', function () { submit(entry[0]); });
         box.appendChild(button);
@@ -793,11 +867,14 @@
       totalEndsAt: t.totalEndsAt || null,
       questions: (t.questions || []).map(function (q, i) {
         var index = q.index != null ? q.index : i;
-        return { index: index, number: q.number != null ? q.number : index + 1, id: q.id, type: q.type, text: q.text, options: q.options || null, category: q.category, difficulty: q.difficulty };
+        return { index: index, number: q.number != null ? q.number : index + 1, id: q.id, type: q.type, text: q.text, options: q.options || null, category: q.category, difficulty: q.difficulty, image: q.image || null, optionImages: q.optionImages || null };
       }),
       answers: answers, locked: locked, later: readLater(), left: left, current: Math.min(Math.max(0, t.current || 0), Math.max(0, (t.questions || []).length - 1)), finished: Boolean(t.finished)
     };
     armShield();
+    // Load every picture of the test now, the open question first.
+    if (test.questions[test.current]) preloadImages(imageUrls(test.questions[test.current]));
+    test.questions.forEach(function (q) { preloadImages(imageUrls(q)); });
     $('t-finish').hidden = false;
     if (test.finished) return showTestDone();
     show('test');
@@ -897,6 +974,7 @@
     $('t-number').textContent = 'Question ' + q.number + ' of ' + test.questions.length;
     $('t-later-tag').hidden = !test.later[i];
     $('t-text').textContent = q.text;
+    paintQuestionImage('t-image', q.image);
     $('t-status').textContent = locked ? (test.finished ? 'Submitted.' : 'This question is locked.') : '';
     var box = $('t-options'), form = $('t-text-form');
     var isText = !q.options;
@@ -920,10 +998,8 @@
         var letter = document.createElement('span');
         letter.className = 'letter';
         letter.textContent = entry[0];
-        var text = document.createElement('span');
-        text.textContent = entry[1];
         button.appendChild(letter);
-        button.appendChild(text);
+        fillOption(button, entry[1], q.optionImages && q.optionImages[entry[0]]);
         button.disabled = locked;
         button.addEventListener('click', function () { chooseTest(entry[0]); });
         box.appendChild(button);
@@ -1021,6 +1097,7 @@
   function closeDialog(id) { var d = $(id); if (d.close) d.close(); else d.removeAttribute('open'); }
   $('map-btn').addEventListener('click', function () { if (test) openMap(); });
   $('map-close').addEventListener('click', function () { closeDialog('map-dialog'); });
+  $('image-close').addEventListener('click', function () { closeDialog('image-dialog'); });
 
   /* quick tools */
   $('tool-btn').addEventListener('click', function () { openDialog('tool-dialog'); });

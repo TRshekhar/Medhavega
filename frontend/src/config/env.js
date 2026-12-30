@@ -14,6 +14,9 @@ const originOf = (value) => {
 };
 export const socketOrigin = originOf(socketUrl);
 
+// Where the API lives. A picture address that starts with "/" (local storage on the server) is loaded from here.
+export const apiOrigin = originOf(apiUrl);
+
 // Where players open the join page. The backend serves /join/<code>. Set VITE_JOIN_BASE_URL when it is
 // reached through another address (for example a public domain or a tunnel) than the one this app uses.
 export const joinBase = (env.VITE_JOIN_BASE_URL || originOf(apiUrl)).replace(/\/$/, '');

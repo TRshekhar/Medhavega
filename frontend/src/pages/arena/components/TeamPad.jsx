@@ -1,3 +1,4 @@
+import Pic from '../../../components/ui/Pic.jsx';
 import { useState } from 'react';
 import { contest } from '../../../content/contest.js';
 import Keyboard from './Keyboard.jsx';
@@ -59,6 +60,7 @@ export default function TeamPad({ team, name, question, answer, open, reveal, on
                 className={`flex touch-none select-none items-center gap-3 rounded-md border-[1.5px] px-3 text-left transition-colors enabled:active:bg-alt ${tone} ${reveal && !right && !picked ? 'opacity-55' : ''}`}
               >
                 <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xs font-mono text-lg font-semibold ${right ? 'bg-success-ink text-white' : picked ? `${band} text-white` : 'bg-alt'}`}>{key}</span>
+                {question.optionImages?.[key] && <Pic image={question.optionImages[key]} className="block max-w-[6.5rem] shrink-0" imgClassName="max-h-12 w-auto rounded-sm" />}
                 <span className="text-lg font-medium leading-tight lg:text-xl">{question.options?.[key]}</span>
               </button>
             );

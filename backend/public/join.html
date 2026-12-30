@@ -118,7 +118,7 @@
         <span id="q-bubble" class="bubble" hidden></span>
       </div>
       <div class="bar"><span id="q-bar"></span></div>
-      <div class="q-scroll"><h2 id="q-text" class="q-text"></h2></div>
+      <div class="q-scroll"><div class="q-body"><figure id="q-image" class="q-figure" hidden></figure><h2 id="q-text" class="q-text"></h2></div></div>
       <div class="q-answer">
         <div id="q-options" class="options"></div>
         <form id="q-text-form" class="text-answer" hidden>
@@ -162,7 +162,7 @@
         <span id="t-number" class="chip">Question 1</span>
         <span id="t-later-tag" class="chip later" hidden>See later</span>
       </div>
-      <div class="q-scroll"><h2 id="t-text" class="q-text"></h2></div>
+      <div class="q-scroll"><div class="q-body"><figure id="t-image" class="q-figure" hidden></figure><h2 id="t-text" class="q-text"></h2></div></div>
       <div class="q-answer">
         <div id="t-options" class="options"></div>
         <form id="t-text-form" class="text-answer" hidden>
@@ -242,6 +242,12 @@
       <p id="finish-error" class="alert" role="alert" hidden></p>
       <button id="finish-yes" type="button" class="primary">Submit and finish</button>
     </div>
+  </dialog>
+
+  <!-- A question picture, larger -->
+  <dialog id="image-dialog" class="board-dialog image-dialog" aria-labelledby="image-title">
+    <div class="board-head"><h2 id="image-title">Picture</h2><button id="image-close" type="button" class="ghost">Close</button></div>
+    <div class="image-body"><img id="image-big" alt="" draggable="false"></div>
   </dialog>
 
   <!-- Deterrents against screenshots of a test: a faint watermark with the player's name, and a cover while the page is not in focus -->

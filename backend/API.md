@@ -1,4 +1,4 @@
-# BrainBlitz REST API
+# Medhavega REST API
 
 Base URL: `http://localhost:5000`
 
@@ -67,7 +67,7 @@ Response 200 `data`: `{ "message": "All sessions have been signed out." }`
     "id": 1, "name": "Om Prakash", "email": "om@example.com", "avatarUrl": null,
     "authProvider": "local", "hasPassword": true,
     "role": "user",   // "user" | "super_admin"
-    "questionQuota": 100, "questionCount": 0, "createdAt": "2026-11-06T04:10:00.000Z"
+    "questionQuota": 100, "questionCount": 0, "maxParticipants": 50, "createdAt": "2026-11-06T04:10:00.000Z"
   },
   "accessToken": "eyJ...",
   "refreshToken": "eyJ..."
@@ -170,6 +170,50 @@ Only for already soft-deleted questions. Response 200 `data`: `{ "message": "Que
 
 ---
 
+### 3a. Question images 🔒
+
+Questions can carry a picture, and each MCQ option can carry one too. Question text and option text stay required;
+the picture is an addition. Alt text is optional.
+
+Two steps: upload the picture, then send its `imageId` with the question.
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/questions/images` | Upload one picture. `multipart/form-data`, field `image`. Returns `201 { imageId, url, alt: null, width, height }`. |
+| `GET /api/questions/images/usage` | `{ count, usedBytes, quotaBytes, maxFileBytes, maxDimension }` for the logged-in user. |
+| `DELETE /api/questions/images/:imageId` | Frees space. `409 IN_USE` if a question or a contest still uses it. |
+
+Rules (all set in `.env`): JPEG, PNG or WebP only, up to `QUESTION_IMAGE_MAX_BYTES` (2 MB) per file, `IMAGE_QUOTA_BYTES_PER_USER`
+(100 MB) per user, `IMAGE_UPLOAD_RATE_LIMIT_PER_MINUTE` uploads per minute. The server decodes the file, turns it upright,
+shrinks it to `QUESTION_IMAGE_MAX_DIMENSION` px, removes camera/GPS data and stores it as WebP. Uploading the same picture again returns the
+same `imageId` and uses no extra space. Errors: `400 BAD_IMAGE`, `413 IMAGE_TOO_LARGE`, `415 UNSUPPORTED_IMAGE`,
+`403 IMAGE_QUOTA` (with `details.usedBytes`, `details.quotaBytes`), `429 RATE_LIMITED`, `502 STORAGE_ERROR` (the image host, R2 or ImageKit, did not accept the file; try again).
+
+Attach pictures with `POST` / `PATCH /api/questions`:
+
+```json
+{
+  "questionText": "Which flag is shown here?",
+  "questionType": "mcq",
+  "options": { "A": "Red", "B": "Green", "C": "Blue", "D": "Grey" },
+  "correctAnswer": "B",
+  "image": { "imageId": 12, "alt": "A big red square" },
+  "optionImages": { "A": { "imageId": 12 }, "B": { "imageId": 13, "alt": "green" } }
+}
+```
+
+- Leave `image` or an option out = unchanged. `null` = remove. `optionImages: null` removes all four. A `PATCH` with only `optionImages: { "B": null }` changes just B.
+- Only your own images can be attached (`400 BAD_IMAGE` otherwise). `alt` is at most `IMAGE_ALT_MAX_LENGTH` (200) characters.
+- Subjective questions have no option pictures; switching a question to subjective drops them.
+- Every question in replies (`GET /api/questions`, `/:id`, contest details, `GET /api/history/:id`) has
+  `image: { imageId, url, alt, width, height } | null` and `optionImages: { A, B, C, D } | null` (each an image or `null`).
+  So a client can send back what it received.
+- Restoring a deleted question by re-uploading it keeps its old pictures unless you send new ones.
+- A contest keeps its own copy of the pictures when it is created, like it does for the text. A contest that is still `scheduled` follows later edits;
+  once it is opened, started or finished it never changes. A picture used by a contest is never deleted.
+- Unused uploads (not attached to any question or contest) are deleted after `IMAGE_ORPHAN_GRACE_HOURS` (24) by the maintenance job.
+- `url` is absolute when `IMAGE_PUBLIC_BASE_URL` is set (always the case with R2). With the local driver and no base URL it is relative (`/media/...`), so a separate frontend must prefix its API address.
+
 ## 4. Contests — `/api/contests` 🔒
 
 Contests are rows in the `history` table. A contest is "open" while it is scheduled or live.
@@ -202,7 +246,7 @@ Request:
 | questionIds | multi-device only (required); 1 to MAX_QUESTIONS_PER_CONTEST unique ids of your active questions. Ignored for single-screen contests. The contest keeps its own copy of each question (see below) |
 | settings | optional; every key optional |
 
-Settings keys: `teamSize` (versus, players per team, max 25), `maxParticipants` (test, 2 to 50), `teamNames` (exactly two names, 1 to 30 characters), `otherTeamCanAnswer` (boolean), `lockTeammates` (boolean), `autoAdvance` (boolean).
+Settings keys: `teamSize` (versus, players per team), `maxParticipants` (test, total players, at least 2), `teamNames` (exactly two names, 1 to 30 characters), `otherTeamCanAnswer` (boolean), `lockTeammates` (boolean), `autoAdvance` (boolean).
 
 Response 201 `data`: [Contest object](#contest-object) with `questions`.
 Limit reached: 429 `DAILY_CONTEST_LIMIT` (CONTESTS_PER_DAY multi-device contests per day; single-screen contests are never limited).
@@ -298,6 +342,9 @@ Test contests return the same without `teamNames` and `teamSize`.
 404 `NOT_FOUND` if the code is unknown or the organizer has not opened the contest yet.
 
 ---
+
+### GET `/api/public/lan`
+The Wi-Fi address of the computer running the server, so a QR code can be opened by phones on the same network: `{ ip, url }`, e.g. `{ "ip": "192.168.1.20", "url": "http://192.168.1.20:5000" }`. `404 NO_NETWORK` when the computer has no network address. Turn it off with `LAN_ENDPOINT_ENABLED=false` (do this on a public server).
 
 ## 7. Results — `/api/results/:token`
 
@@ -410,8 +457,12 @@ All reports take `?from=YYYY-MM-DD&to=YYYY-MM-DD` (both days included, days buck
 | `GET /api/admin/health` | `requests` and `daily[]` (requests, error rate, median, p95, slow > 1 s) · `slowestRoutes` · `sockets` (connections, join failures, disconnect reasons) · `system[]` (memory, event-loop delay, peak sockets) · `now` (uptime, database ping, memory, open contests, sockets; always fresh) |
 | `GET /api/admin/errors?kind=server\|client\|all&limit=25` | most frequent errors: `source`, `status`, `code`, `route`, `message` (numbers masked as `#`), `count`, `firstSeen`, `lastSeen`. Default `kind=server` (5xx and unexpected socket errors) |
 | `GET /api/admin/live` | contests open right now with players, connected players, pending requests, phase, host; never cached |
+| `GET /api/admin/users?search=&limit=25&offset=0` | users, newest first: `id, name, email, role, questionQuota, questionCount, maxParticipants` (the limit he really has), `customLimit` (false = server default), `createdAt` · `total`. Never cached |
+| `PATCH /api/admin/users/:userId/limits` | the two quotas of one user, send one or both: `{ "maxParticipants": 120, "questionQuota": 300 }`. `maxParticipants` is the players one of his contests may hold (`null` goes back to the server default); `questionQuota` is how many questions he may store. Keys you leave out stay unchanged. Reply is the updated user row. `400` if the number is below 2 or above `MAX_PARTICIPANTS_CEILING`, `404` if there is no such user |
 
 Notes
+- Players per contest: every user has a limit (`maxParticipants` in `/api/profile` and login replies). It is `MAX_PARTICIPANTS` unless a super admin set his own number, and never more than `MAX_PARTICIPANTS_CEILING`. A contest with more seats than that (versus: `teamSize × 2`, test: `maxParticipants`) is refused when it is created, edited or duplicated with `403 PLAYER_LIMIT` (`details.limit`, `details.requested`). Without a size in the settings, a test contest gets the user's limit and a versus contest `min(5, limit / 2)` per team.
+- A contest that is already open keeps the limit it had when it was opened. Lowering a limit later stops older contests from opening again if they are bigger than the new limit. Single-screen contests have no joining players and are not limited.
 - Active organiser = a user who created a contest that day.
 - Funnel visits and sign-up starts are counted per visitor id, sign-ups and first contests per user, so the steps are period totals, not one tracked group of people.
 - Request, socket and system metrics are kept `METRICS_RETENTION_DAYS` (30); events and errors `EVENTS_RETENTION_DAYS` (90). Older rows are deleted by the maintenance job.

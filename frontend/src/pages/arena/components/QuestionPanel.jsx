@@ -1,4 +1,5 @@
 import { contest } from '../../../content/contest.js';
+import Pic from '../../../components/ui/Pic.jsx';
 
 const copy = contest.arena;
 
@@ -13,8 +14,9 @@ export default function QuestionPanel({ question, reveal }) {
           <span key={chip} className="rounded-xs bg-action-soft px-2.5 py-1 text-xs font-semibold text-action">{chip}</span>
         ))}
       </div>
-      <div className="min-h-0 overflow-y-auto rounded-md border border-line border-t-[3px] border-t-action bg-surface px-5 py-4 font-display text-xl font-bold leading-snug xl:text-2xl">
+      <div className="max-h-[48vh] min-h-0 overflow-y-auto rounded-md border border-line border-t-[3px] border-t-action bg-surface px-5 py-4 font-display text-xl font-bold leading-snug xl:text-2xl">
         {question.questionText}
+        {question.image && <Pic image={question.image} zoom className="mt-3 flex justify-center" imgClassName="max-h-[20vh] w-auto rounded-sm" />}
       </div>
       {reveal && (
         <div className="rounded-md border-[1.5px] border-success bg-success-soft px-4 py-2.5 text-base">

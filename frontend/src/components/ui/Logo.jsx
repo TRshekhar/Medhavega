@@ -5,9 +5,16 @@ import { ROUTES } from '../../config/routes';
 export function LogoMark({ size = 28 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
-      <rect width="28" height="28" rx="6" fill="#1E3A8A" />
-      <path d="M15.5 4 8 15.5h5L12 24l8-12h-5.2z" fill="#FFFFFF" />
-      <circle cx="21.5" cy="7" r="2.2" fill="#0D9488" />
+      <rect width="28" height="28" rx="6" fill="#101827" />
+      <path
+        d="M56 73V33L77 55L97 33L115 55V73"
+        transform="translate(5.2 8.2) scale(0.3) translate(-56 -33)"
+        fill="none"
+        stroke="#72A2FF"
+        strokeWidth="8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

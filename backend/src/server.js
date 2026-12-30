@@ -8,6 +8,7 @@ const { initSockets } = require('./sockets');
 const { manager } = require('./sockets/contestManager');
 const { startMaintenance } = require('./jobs/maintenance');
 const metrics = require('./metrics');
+const { lanAddress } = require('./utils/lan');
 
 async function main() {
   // ---- 1. the database must be reachable and migrated ------------------------
@@ -19,7 +20,7 @@ async function main() {
   }
   const { rows } = await query("SELECT to_regclass('public.password_resets') AS t");
   if (!rows[0].t) {
-    console.error('The database is missing the BrainBlitz tables. Run:  npm run migrate');
+    console.error('The database is missing the Medhavega tables. Run:  npm run migrate');
     process.exit(1);
   }
 
@@ -38,7 +39,15 @@ async function main() {
   metrics.start({ liveStats });
 
   server.listen(env.PORT, env.HOST, () => {
-    console.log(`BrainBlitz backend listening on http://${env.HOST}:${env.PORT} (${env.NODE_ENV})`);
+    // Everything printed here is read from the running server and the settings, nothing is fixed text.
+    const { address, port } = server.address();
+    const everywhere = address === '0.0.0.0' || address === '::';     // listening on every network interface
+    const lan = everywhere ? lanAddress() : null;
+    const lines = [`Medhavega backend running (${env.NODE_ENV})`];
+    lines.push(everywhere ? `  Local:    http://localhost:${port}` : `  Address:  http://${address.includes(':') ? `[${address}]` : address}:${port}`);
+    if (lan) lines.push(`  Network:  http://${lan}:${port}   (phones on the same Wi-Fi join at /join/<CODE>)`);
+    lines.push(`  Images:   ${{ r2: `R2 bucket ${env.R2_BUCKET}`, imagekit: 'ImageKit', local: 'local folder' }[env.IMAGE_STORAGE]}`);
+    console.log(lines.join('\n'));
   });
   server.on('error', (err) => {
     console.error(err.code === 'EADDRINUSE' ? `Port ${env.PORT} is already in use` : err.message);

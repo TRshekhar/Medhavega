@@ -16,7 +16,7 @@ SELECT h.contest_id, v.display_name, v.team, v.score
     ('2026-10-25 09:30:00+00', 'Diya',  NULL, 4),
     ('2026-10-25 09:30:00+00', 'Kabir', NULL, 1)
   ) AS v(contest_start, display_name, team, score)
-  JOIN users u   ON u.email = 'teacher@brainblitz.dev'
+  JOIN users u   ON u.email = 'teacher@medhavega.dev'
   JOIN history h ON h.user_id = u.user_id AND h.started_at = v.contest_start::timestamptz
  WHERE NOT EXISTS (
         SELECT 1 FROM history_participants p

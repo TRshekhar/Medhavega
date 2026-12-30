@@ -64,7 +64,7 @@ const schema = z.object({
   SMTP_SECURE: bool(false),
   SMTP_USER: str(''),
   SMTP_PASS: str(''),
-  MAIL_FROM: str('BrainBlitz <no-reply@brainblitz.local>'),
+  MAIL_FROM: str('Medhavega <no-reply@medhavega.local>'),
 
   // REST rate limiting
   RATE_LIMIT_WINDOW_MS: num(900000, { min: 1000 }),
@@ -77,7 +77,8 @@ const schema = z.object({
   SOFT_DELETE_RETENTION_DAYS: num(30, { min: 1 }),
 
   // Contests
-  MAX_PARTICIPANTS: num(50, { min: 2, max: 50 }),
+  MAX_PARTICIPANTS: num(50, { min: 2, max: 1000 }),                 // players per contest for a user who has no limit of his own
+  MAX_PARTICIPANTS_CEILING: num(200, { min: 2, max: 1000 }),        // the most a super admin may give one user (protects the server)
   MAX_QUESTIONS_PER_CONTEST: num(100, { min: 1, max: 500 }),
   MAX_PARALLEL_CONTESTS_PER_ADMIN: num(5, { min: 1 }),
   // Contests one user may create per calendar day (0 = no limit). Cancelled contests still count.
@@ -136,6 +137,26 @@ const schema = z.object({
   ENABLE_MAINTENANCE_JOBS: bool(true),
   MAINTENANCE_INTERVAL_HOURS: num(24, { min: 1 }),
   PARTITIONS_MONTHS_AHEAD: num(3, { min: 1, max: 24 }),
+
+  // Question images
+  LAN_ENDPOINT_ENABLED: bool(true),                         // GET /api/public/lan (this computer's Wi-Fi address, for QR codes); set false on a public server
+  IMAGE_STORAGE: z.preprocess(blank, z.enum(['local', 'r2', 'imagekit']).default('local')),
+  IMAGE_PUBLIC_BASE_URL: str(''),                         // where browsers load images from (R2 public domain); local: http://localhost:PORT/media
+  IMAGE_LOCAL_DIR: str('uploads'),                        // local driver only (relative to backend/)
+  R2_ACCOUNT_ID: str(''),
+  R2_ACCESS_KEY_ID: str(''),
+  R2_SECRET_ACCESS_KEY: str(''),
+  R2_BUCKET: str(''),
+  IMAGEKIT_PRIVATE_KEY: str(''),                          // imagekit only: Dashboard > Developer options > API keys. IMAGE_PUBLIC_BASE_URL is then your URL endpoint
+  IMAGE_STORAGE_TIMEOUT_MS: num(15000, { min: 1000 }),    // how long to wait for the image host (r2 / imagekit)
+  QUESTION_IMAGE_MAX_BYTES: num(2097152, { min: 10240 }),         // largest file a user may upload (2 MB)
+  QUESTION_IMAGE_MAX_DIMENSION: num(1600, { min: 200, max: 4000 }), // longest side after resizing, in px
+  QUESTION_IMAGE_MAX_PIXELS: num(40000000, { min: 1000000 }),     // refuse huge pictures before decoding them
+  QUESTION_IMAGE_WEBP_QUALITY: num(82, { min: 40, max: 100 }),
+  IMAGE_ALT_MAX_LENGTH: num(200, { min: 20, max: 500 }),
+  IMAGE_QUOTA_BYTES_PER_USER: num(104857600, { min: 1048576 }),   // 100 MB per user
+  IMAGE_UPLOAD_RATE_LIMIT_PER_MINUTE: num(20, { min: 1 }),
+  IMAGE_ORPHAN_GRACE_HOURS: num(24, { min: 1 }),                  // an unused upload is deleted after this long
 });
 
 const parsed = schema.safeParse(process.env);
@@ -161,6 +182,17 @@ const fatal = (msg) => {
 };
 if (env.QUESTION_TIME_MIN_SECONDS > env.QUESTION_TIME_MAX_SECONDS) {
   fatal('QUESTION_TIME_MIN_SECONDS must be <= QUESTION_TIME_MAX_SECONDS');
+}
+if (env.MAX_PARTICIPANTS > env.MAX_PARTICIPANTS_CEILING) fatal('MAX_PARTICIPANTS must not be higher than MAX_PARTICIPANTS_CEILING');
+if (env.IMAGE_STORAGE === 'r2') {
+  for (const k of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'IMAGE_PUBLIC_BASE_URL']) {
+    if (!env[k]) fatal(`${k} is required when IMAGE_STORAGE=r2`);
+  }
+}
+if (env.IMAGE_STORAGE === 'imagekit') {
+  for (const k of ['IMAGEKIT_PRIVATE_KEY', 'IMAGE_PUBLIC_BASE_URL']) {
+    if (!env[k]) fatal(`${k} is required when IMAGE_STORAGE=imagekit`);
+  }
 }
 if (env.PIN_MIN_LENGTH > env.PIN_MAX_LENGTH) fatal('PIN_MIN_LENGTH must be <= PIN_MAX_LENGTH');
 if (env.PARTICIPANT_NAME_MIN > env.PARTICIPANT_NAME_MAX) fatal('PARTICIPANT_NAME_MIN must be <= PARTICIPANT_NAME_MAX');

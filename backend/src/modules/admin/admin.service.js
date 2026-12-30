@@ -9,6 +9,8 @@ const { env } = require('../../config/env');
 const { query } = require('../../db/pool');
 const { adminQuery } = require('./admin.db');
 const { BOUNDS } = require('../../metrics');
+const { AppError } = require('../../utils/AppError');
+const { effectiveLimit } = require('../users/limits');
 
 // SQL building blocks. $1 = from (date), $2 = to (date), $3 = time zone.
 const LO = "(($1::date)::timestamp AT TIME ZONE $3::text)";
@@ -348,4 +350,49 @@ async function live(liveStats) {
   };
 }
 
-module.exports = { growth, funnel, sources, contestants, health, healthNow, errors, live, percentile };
+// ---------- users and their limits (plain queries, never cached: the admin wants to see a change at once) ----------
+
+const userRow = (u) => ({
+  id: String(u.user_id),
+  name: u.name,
+  email: u.email,
+  role: u.role,
+  questionQuota: u.question_quota,
+  questionCount: u.question_count,
+  maxParticipants: effectiveLimit(u.max_participants),
+  customLimit: u.max_participants !== null,   // false = he gets the server default
+  createdAt: u.created_at,
+});
+
+async function listUsers({ search, limit, offset }) {
+  const like = search ? `%${search.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
+  const { rows } = await query(
+    `SELECT user_id, name, email, role, question_quota, question_count, max_participants, created_at,
+            COUNT(*) OVER() AS total
+       FROM users
+      WHERE ($1::text IS NULL OR email ILIKE $1 OR name ILIKE $1)
+      ORDER BY created_at DESC, user_id DESC
+      LIMIT $2 OFFSET $3`,
+    [like, limit, offset],
+  );
+  return { total: rows.length ? Number(rows[0].total) : 0, users: rows.map(userRow) };
+}
+
+/** maxParticipants: a number (2..MAX_PARTICIPANTS_CEILING) or null = back to the server default; questionQuota: a number >= 0. Omitted keys stay as they are. */
+async function setUserLimits(userId, { maxParticipants, questionQuota }) {
+  if (maxParticipants != null && maxParticipants > env.MAX_PARTICIPANTS_CEILING) {
+    throw new AppError(400, `The most you can give one user is ${env.MAX_PARTICIPANTS_CEILING} players (MAX_PARTICIPANTS_CEILING)`, 'VALIDATION', { ceiling: env.MAX_PARTICIPANTS_CEILING });
+  }
+  const { rows } = await query(
+    `UPDATE users
+        SET max_participants = CASE WHEN $2::boolean THEN $3::int ELSE max_participants END,
+            question_quota   = COALESCE($4::int, question_quota)
+      WHERE user_id = $1
+     RETURNING user_id, name, email, role, question_quota, question_count, max_participants, created_at`,
+    [userId, maxParticipants !== undefined, maxParticipants ?? null, questionQuota ?? null],
+  );
+  if (!rows.length) throw new AppError(404, 'User not found', 'NOT_FOUND');
+  return userRow(rows[0]);
+}
+
+module.exports = { growth, funnel, sources, contestants, health, healthNow, errors, live, percentile, listUsers, setUserLimits };

@@ -15,7 +15,7 @@ SELECT u.user_id, v.contest_type, v.num_participants, v.status,
     ('versus', 2, 'finished', '2026-10-20 10:00:00+00', '2026-10-20 10:06:00+00', 'Team Alpha'),
     ('test',   3, 'finished', '2026-10-25 09:30:00+00', '2026-10-25 09:35:00+00', NULL)
  ) AS v(contest_type, num_participants, status, started_at, ended_at, winner)
- WHERE u.email = 'teacher@brainblitz.dev'
+ WHERE u.email = 'teacher@medhavega.dev'
    AND NOT EXISTS (
         SELECT 1 FROM history h
          WHERE h.user_id = u.user_id AND h.started_at = v.started_at::timestamptz

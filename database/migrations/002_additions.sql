@@ -1,4 +1,4 @@
--- BrainBlitz additions on top of schema.sql (applied by `npm run migrate`)
+-- Medhavega additions on top of schema.sql (applied by `npm run migrate`)
 
 -- ---- users: OAuth, avatar, token revocation ---------------------------------
 ALTER TABLE users ALTER COLUMN password DROP NOT NULL;   -- Google-only accounts have no password

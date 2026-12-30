@@ -23,6 +23,9 @@ export function useSyncAccess() {
         const next = {};
         if (fresh.role !== undefined) next.role = fresh.role;
         if (fresh.entitlements !== undefined) next.entitlements = fresh.entitlements;
+        // Limits a super admin can change per user (API.md 10).
+        if (fresh.maxParticipants !== undefined) next.maxParticipants = fresh.maxParticipants;
+        if (fresh.questionQuota !== undefined) next.questionQuota = fresh.questionQuota;
         if (Object.keys(next).length) updateProfile(next);
       })
       .catch(() => {});

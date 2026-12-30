@@ -1,10 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Button from '../../../components/ui/Button.jsx';
+import ImagePicker from '../../../components/ui/ImagePicker.jsx';
+import { DEFAULT_MAX_BYTES, getImageUsage } from '../../../services/images';
 import { Checkbox, Input, Select, Textarea } from '../../../components/ui/Input.jsx';
 import { contest } from '../../../content/contest.js';
 
 const copy = contest.questions;
 const { time, limits } = copy;
+const pics = copy.images;
+
+// What the API takes for one picture: { imageId, alt? }.
+const asRef = (image) => (image.alt?.trim() ? { imageId: image.imageId, alt: image.alt.trim() } : { imageId: image.imageId });
+const sameImage = (a, b) => a.imageId === b.imageId && (a.alt || '') === (b.alt || '');
 
 // Fields for the form, from an existing question (edit) or empty (add).
 function startValues(question) {
@@ -18,6 +25,8 @@ function startValues(question) {
     correctAnswer: question?.correctAnswer || '',
     defaultTimeSeconds: String(question?.defaultTimeSeconds ?? time.default),
     idealTimeSeconds: question?.idealTimeSeconds ? String(question.idealTimeSeconds) : '',
+    image: question?.image || null,
+    optionImages: Object.fromEntries(copy.optionKeys.map((key) => [key, question?.optionImages?.[key] || null])),
   };
 }
 
@@ -32,7 +41,20 @@ export default function QuestionForm({ question, onSubmit, onCancel, canUpload =
   const [serverError, setServerError] = useState('');
   const [busy, setBusy] = useState(false);
   const [deviceOnly, setDeviceOnly] = useState(!canUpload);
+  const [uploads, setUploads] = useState(0); // pictures still uploading
+  const [maxBytes, setMaxBytes] = useState(DEFAULT_MAX_BYTES);
   const isMcq = values.questionType === 'mcq';
+  // Pictures live on the server, so a question kept only on this device cannot have them.
+  const noPictures = editing ? question.origin === 'local' : !canUpload || deviceOnly;
+
+  useEffect(() => {
+    let alive = true;
+    getImageUsage().then((usage) => alive && usage?.maxFileBytes && setMaxBytes(usage.maxFileBytes));
+    return () => { alive = false; };
+  }, []);
+  const trackBusy = (state) => setUploads((n) => Math.max(0, n + (state ? 1 : -1)));
+  const setImage = (value) => setValues((current) => ({ ...current, image: value }));
+  const setOptionImage = (key) => (value) => setValues((current) => ({ ...current, optionImages: { ...current.optionImages, [key]: value } }));
 
   const set = (key) => (event) => {
     setValues((current) => ({ ...current, [key]: event.target.value }));
@@ -73,6 +95,10 @@ export default function QuestionForm({ question, onSubmit, onCancel, canUpload =
     event.preventDefault();
     if (busy) return;
     setServerError('');
+    if (uploads > 0) {
+      setServerError(pics.busy);
+      return;
+    }
     const next = validate();
     setErrors(next);
     if (Object.keys(next).length) {
@@ -93,6 +119,30 @@ export default function QuestionForm({ question, onSubmit, onCancel, canUpload =
       idealTimeSeconds: values.idealTimeSeconds.trim() ? Number(values.idealTimeSeconds) : null,
     };
 
+    if (!noPictures) {
+      const was = question?.optionImages || {};
+      if (!editing) {
+        if (values.image) body.image = asRef(values.image);
+        const chosen = isMcq ? copy.optionKeys.filter((key) => values.optionImages[key]) : [];
+        if (chosen.length) body.optionImages = Object.fromEntries(chosen.map((key) => [key, asRef(values.optionImages[key])]));
+      } else {
+        // Only what changed is sent: leaving a picture out keeps it, null removes it.
+        if (values.image && (!question.image || !sameImage(values.image, question.image))) body.image = asRef(values.image);
+        else if (!values.image && question.image) body.image = null;
+        if (!isMcq) {
+          if (Object.values(was).some(Boolean)) body.optionImages = null;
+        } else {
+          const changes = {};
+          copy.optionKeys.forEach((key) => {
+            const now = values.optionImages[key];
+            if (now && (!was[key] || !sameImage(now, was[key]))) changes[key] = asRef(now);
+            else if (!now && was[key]) changes[key] = null;
+          });
+          if (Object.keys(changes).length) body.optionImages = changes;
+        }
+      }
+    }
+
     setBusy(true);
     try {
       await onSubmit(body, { local: !canUpload || deviceOnly });
@@ -112,6 +162,17 @@ export default function QuestionForm({ question, onSubmit, onCancel, canUpload =
         value={values.questionText}
         onChange={set('questionText')}
         error={errors.questionText}
+      />
+
+      <ImagePicker
+        id="q-image"
+        label={pics.questionLabel}
+        value={values.image}
+        onChange={setImage}
+        onBusy={trackBusy}
+        maxBytes={maxBytes}
+        disabled={noPictures}
+        disabledNote={pics.deviceOnly}
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -144,15 +205,26 @@ export default function QuestionForm({ question, onSubmit, onCancel, canUpload =
             <legend className="mb-1 text-sm font-semibold">{copy.fields.options}</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               {copy.optionKeys.map((key) => (
-                <Input
-                  key={key}
-                  id={`q-option-${key}`}
-                  label={copy.fields.option(key)}
-                  maxLength={limits.optionMax}
-                  value={values.options[key]}
-                  onChange={setOption(key)}
-                  error={errors[`option${key}`]}
-                />
+                <div key={key} className="flex min-w-0 flex-col gap-2">
+                  <Input
+                    id={`q-option-${key}`}
+                    label={copy.fields.option(key)}
+                    maxLength={limits.optionMax}
+                    value={values.options[key]}
+                    onChange={setOption(key)}
+                    error={errors[`option${key}`]}
+                  />
+                  <ImagePicker
+                    id={`q-option-image-${key}`}
+                    label={pics.optionLabel(key)}
+                    value={values.optionImages[key]}
+                    onChange={setOptionImage(key)}
+                    onBusy={trackBusy}
+                    maxBytes={maxBytes}
+                    disabled={noPictures}
+                    disabledNote={pics.deviceOnly}
+                  />
+                </div>
               ))}
             </div>
           </fieldset>
@@ -172,6 +244,8 @@ export default function QuestionForm({ question, onSubmit, onCancel, canUpload =
           </Select>
         </>
       ) : (
+        <>
+        <p className="text-sm text-muted">{pics.subjectiveNote}</p>
         <Input
           id="q-correct"
           label={copy.fields.correctText}
@@ -179,6 +253,7 @@ export default function QuestionForm({ question, onSubmit, onCancel, canUpload =
           onChange={set('correctAnswer')}
           error={errors.correctAnswer}
         />
+        </>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -203,7 +278,10 @@ export default function QuestionForm({ question, onSubmit, onCancel, canUpload =
 
       {!editing && (
         <div className="flex flex-col gap-1">
-          <Checkbox id="q-device-only" checked={!canUpload || deviceOnly} disabled={!canUpload} onChange={(event) => setDeviceOnly(event.target.checked)}>
+          <Checkbox id="q-device-only" checked={!canUpload || deviceOnly} disabled={!canUpload} onChange={(event) => {
+              setDeviceOnly(event.target.checked);
+              if (event.target.checked) setValues((current) => ({ ...current, image: null, optionImages: Object.fromEntries(copy.optionKeys.map((key) => [key, null])) }));
+            }}>
             {copy.deviceOnly}
           </Checkbox>
           <p className="text-sm text-muted">{canUpload ? copy.deviceHint : copy.deviceOnlyFull}</p>
@@ -217,7 +295,7 @@ export default function QuestionForm({ question, onSubmit, onCancel, canUpload =
       )}
 
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || uploads > 0}>
           {editing ? copy.update : copy.save}
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>

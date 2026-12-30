@@ -25,6 +25,3 @@ dist-ssr
 
 # envirenmentl file
 .env
-
-#documents
-private_doc

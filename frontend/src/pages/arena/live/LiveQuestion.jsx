@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { contest } from '../../../content/contest.js';
+import Pic from '../../../components/ui/Pic.jsx';
 
 const copy = contest.live;
 const KEYS = contest.questions.optionKeys;
@@ -36,8 +37,9 @@ export default function LiveQuestion({ state, reveal, onBubbleDone }) {
         ))}
       </div>
 
-      <div className="mx-auto w-full max-w-[980px] overflow-y-auto rounded-md border border-line border-t-[3px] border-t-action bg-surface px-6 py-5 text-center font-display text-2xl font-bold leading-snug xl:text-3xl">
+      <div className="mx-auto max-h-[52vh] w-full max-w-[980px] shrink-0 overflow-y-auto rounded-md border border-line border-t-[3px] border-t-action bg-surface px-6 py-5 text-center font-display text-2xl font-bold leading-snug xl:text-3xl">
         {q.text}
+        {q.image && <Pic image={q.image} zoom className="mt-3 flex justify-center" imgClassName="max-h-[26vh] w-auto rounded-sm" />}
       </div>
 
       {isMcq ? (
@@ -49,7 +51,10 @@ export default function LiveQuestion({ state, reveal, onBubbleDone }) {
             return (
               <div key={key} className={`relative flex min-h-[68px] items-center gap-3 rounded-md border-2 px-3 transition-colors duration-300 ${tone} ${reveal && !right && !lockedBy ? 'opacity-55' : ''}`}>
                 <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xs font-mono text-lg font-semibold ${lockedBy ? 'bg-white text-ink' : reveal && right ? 'bg-success-ink text-white' : 'bg-alt'}`}>{key}</span>
-                <span className="text-lg font-medium lg:text-xl">{text}</span>
+                <span className="flex min-w-0 flex-1 flex-col gap-1.5 py-2">
+                  {q.optionImages?.[key] && <Pic image={q.optionImages[key]} className="block" imgClassName="max-h-24 w-auto rounded-sm" />}
+                  <span className="text-lg font-medium lg:text-xl">{text}</span>
+                </span>
                 {lockedBy && state.bubbles.filter((b) => b.name === lockedBy.name).slice(-1).map((b) => <Bubble key={b.id} bubble={b} onDone={onBubbleDone} />)}
               </div>
             );

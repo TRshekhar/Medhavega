@@ -82,14 +82,17 @@ export function refreshAccessToken() {
 }
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, code, details) {
     super(message);
     this.status = status;
+    this.code = code;
+    this.details = details;
   }
 }
 
 async function request(path, { method = 'GET', body } = {}, retried = false) {
-  const headers = { 'Content-Type': 'application/json' };
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  const headers = isForm ? {} : { 'Content-Type': 'application/json' }; // the browser sets the multipart boundary itself
   const token = tokenStore.get();
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -98,7 +101,7 @@ async function request(path, { method = 'GET', body } = {}, retried = false) {
     response = await fetch(`${apiUrl}${path}`, {
       method,
       headers,
-      body: body ? JSON.stringify(body) : undefined,
+      body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
     });
   } catch {
     throw new ApiError('Cannot reach the server. Check your connection and try again.', 0);
@@ -123,7 +126,7 @@ async function request(path, { method = 'GET', body } = {}, retried = false) {
       (typeof data.error === 'string' ? data.error : data.error?.message) ||
       (typeof first === 'string' ? first : first?.message);
     if (import.meta.env.DEV) console.error(`API ${method} ${path} -> ${response.status}`, data);
-    throw new ApiError(detail || 'Something went wrong. Try again.', response.status);
+    throw new ApiError(detail || 'Something went wrong. Try again.', response.status, data.error?.code, data.error?.details);
   }
   return data;
 }
@@ -131,6 +134,7 @@ async function request(path, { method = 'GET', body } = {}, retried = false) {
 export const api = {
   get: (path) => request(path),
   post: (path, body) => request(path, { method: 'POST', body }),
+  upload: (path, formData) => request(path, { method: 'POST', body: formData }),
   put: (path, body) => request(path, { method: 'PUT', body }),
   patch: (path, body) => request(path, { method: 'PATCH', body }),
   del: (path) => request(path, { method: 'DELETE' }),

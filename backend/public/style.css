@@ -1,4 +1,4 @@
-/* BrainBlitz static pages (player screen + final results). No external fonts or images. */
+/* Medhavega static pages (player screen + final results). No external fonts or images. */
 :root {
   --bg: #0f1226; --card: #181c3a; --text: #eef0ff; --muted: #9aa0c8; --border: #2a2f5a;
   --accent: #7c5cff; --good: #2ecc8f; --bad: #ff6b6b; --warn: #ffb84d;

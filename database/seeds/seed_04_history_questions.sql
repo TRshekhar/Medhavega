@@ -29,7 +29,7 @@ SELECT h.contest_id, q.question_id, v.position,
     ('2026-10-25 09:30:00+00', 'What is the area of a circle with radius 7? (use pi = 22/7)',       3,  0, 0, NULL),
     ('2026-10-25 09:30:00+00', 'Evaluate the integral of 3x^2 dx from 0 to 2',                      4,  0, 0, NULL)
   ) AS v(contest_start, question_text, position, extended_seconds, extension_count, extended_at_offset)
-  JOIN users u     ON u.email = 'teacher@brainblitz.dev'
+  JOIN users u     ON u.email = 'teacher@medhavega.dev'
   JOIN history h   ON h.user_id = u.user_id AND h.started_at = v.contest_start::timestamptz
   JOIN questions q ON q.user_id = u.user_id AND q.question_text = v.question_text
 ON CONFLICT (contest_id, question_id) DO NOTHING;

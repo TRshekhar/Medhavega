@@ -1,4 +1,4 @@
-# BrainBlitz – Socket.io & static pages
+# Medhavega – Socket.io & static pages
 
 Live multi-device contests run over Socket.io 4 (same port as the REST API, default path `/socket.io`).
 Single-screen contests (`deviceMode: "single"`) do **not** use sockets – they use REST (`/api/contests/:id/screen`, see API.md section 8). `admin:open` on a single-screen contest is refused with `409 WRONG_MODE`.
@@ -47,6 +47,13 @@ lobby → countdown → question → review → (next question: countdown/questi
 | `question` | Timer running, answers accepted until `endsAt` (+ `ANSWER_GRACE_MS`). |
 | `review` | Correct answer + leaderboard shown for `RESULT_PAUSE_SECONDS`, then auto-advance (if `autoAdvance`) or wait for `admin:next`. |
 | `ended` | Results link sent. The in-memory contest is destroyed after `CONTEST_CLEANUP_SECONDS`. |
+
+### Pictures in questions
+
+`question:show` (organizer and players) and every question in `test:state` carry two extra fields:
+`image` (`{ imageId, url, alt, width, height }` or `null`) and `optionImages` (`{ A, B, C, D }`, each an image or `null`; `null` for subjective questions).
+Use `width` and `height` to reserve space so the layout does not jump. Load the next question's picture in advance (for a self-paced test, all of them when `test:state` arrives),
+because the timer does not wait for slow downloads. The images come from `IMAGE_PUBLIC_BASE_URL`, which the join page's content policy allows.
 
 ### Hand raise
 
@@ -132,6 +139,8 @@ All require a logged-in organizer. The contest must be open (`admin:open`) and o
 | `admin:getAnswers` | `{ contestId, questionIndex? }` | answers list |
 | `admin:end` (alias `admin:close`) | `{ contestId }` | `{ resultsUrl }` – closes the contest instantly, also while paused, mid-question or in the lobby |
 
+A change that makes the contest bigger than the organiser's player limit is refused with `PLAYER_LIMIT`. The admin snapshot carries `playerLimit` next to `capacity`.
+
 `admin:moveTeam`, `teamSize`, `teamNames`, `otherTeamCanAnswer` and `lockTeammates` only apply to **versus** contests.
 
 ## 4. Player → server events
@@ -182,7 +191,7 @@ Answer format: for MCQ, the option letter; for text questions, a string up to `A
 | `question:reported` | `{ report }` |
 | `contest:paused` | `{ at, phase, remainingMs, serverNow }` (also sent to players) |
 | `contest:resumed` | `{ phase, pausedMs, serverNow, endsAt? \| startsAt? }` (also sent to players); a running question also gets a fresh `question:time`, a countdown a fresh `question:countdown` |
-| `question:countdown` | `{ index, number, total, seconds, startsAt, serverNow }` |
+| `question:countdown` | `{ index, number, total, seconds, startsAt, serverNow, preload }` – `preload` lists the picture addresses of the coming question (empty when it has none); load them now so the question appears with its pictures ready |
 | `question:show` | question payload **including `correctAnswer`** |
 | `question:time` | `{ index, endsAt, limitSeconds, serverNow }` |
 | `answer:live` | `{ questionIndex, participantId, name, team, answer, correct, timeMs, points }` |
@@ -288,7 +297,8 @@ The organizer UI is **not** part of this repo's `public/` folder; it is your own
 | `ANSWER_GRACE_MS` | 400 | Extra time accepted after `endsAt` (network latency) |
 | `ANSWER_MAX_LENGTH` | 100 | Max characters of an answer |
 | `QUESTION_TIME_MIN_SECONDS` / `QUESTION_TIME_MAX_SECONDS` | 5 / 600 | Allowed range for `admin:setTime` / question time |
-| `MAX_PARTICIPANTS` | 50 | Players per contest (per team in versus) |
+| `MAX_PARTICIPANTS` | 50 | Players one contest may hold, for a user who has no limit of his own (versus: both teams together) |
+| `MAX_PARTICIPANTS_CEILING` | 200 | The most a super admin may give one user. Protects the server |
 | `MAX_PENDING_REQUESTS` | 100 | Waiting join requests per contest |
 | `PARTICIPANT_NAME_MIN` / `PARTICIPANT_NAME_MAX` | 2 / 24 | Player name length |
 | `MAX_JOIN_ATTEMPTS` | 8 | Wrong PIN / unknown code attempts per IP … |

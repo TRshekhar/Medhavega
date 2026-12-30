@@ -22,6 +22,7 @@ export default function StartContestPage() {
           <Link
             key={mode.key}
             to={ROUTES.dashboard}
+            data-tour={`mode-${mode.key}`}
             onClick={() => setMode(mode.key)}
             className="flex min-w-0 flex-col gap-4 rounded-lg border-[1.5px] border-line bg-surface p-6 text-ink no-underline transition-shadow hover:border-action hover:shadow-pop"
           >
@@ -39,7 +40,7 @@ export default function StartContestPage() {
         ))}
       </Container>
 
-      <Container className="pb-4 pt-12">
+      <Container className="pb-4 pt-12" data-tour="questions-bank">
         <QuestionsSection />
       </Container>
     </>

@@ -7,6 +7,7 @@ const { verifyPassword } = require('../utils/password');
 const { signPlayerToken, signResultsToken } = require('../utils/tokens');
 const { buildResults } = require('../modules/results/results.service');
 const { normalizeSettings, capacityOf } = require('../modules/contests/settings');
+const { assertWithinLimit } = require('../modules/users/limits');
 const { Participant } = require('./Participant');
 const { normalizeAnswer, judge, pointsFor } = require('./scoring');
 const metrics = require('../metrics');
@@ -17,6 +18,8 @@ const END_REASONS = {
   ended_by_organizer: 'ended_by_organiser',
   organizer_left: 'abandoned',
 };
+/** Addresses of the pictures a question uses, so players can load them during the countdown. */
+const imageUrlsOf = (Q) => [Q?.image, ...Object.values(Q?.optionImages ?? {})].filter(Boolean).map((i) => i.url);
 const endReasonOf = (reason) => END_REASONS[reason] ?? 'auto_ended';
 
 const now = () => Date.now();
@@ -41,7 +44,7 @@ class Contest {
    * @param {Array}  opts.questions  [{ id, position, type, text, options, correct, difficulty, category, limitSeconds }]
    * @param {Function} [opts.onClosed] called when the contest is removed from memory
    */
-  constructor({ io, row, questions, onClosed }) {
+  constructor({ io, row, questions, onClosed, playerLimit = env.MAX_PARTICIPANTS }) {
     this.io = io;
     this.id = row.contest_id;
     this.hostId = row.user_id;
@@ -49,7 +52,8 @@ class Contest {
     this.title = row.title;
     this.code = row.join_code;
     this.pinHash = row.join_pin_hash;
-    this.settings = normalizeSettings(this.type, row.settings);
+    this.playerLimit = playerLimit;   // how many players this organizer may have (fixed while the contest is open)
+    this.settings = normalizeSettings(this.type, row.settings, playerLimit);
     this.questions = questions;
     this.onClosed = onClosed;
 
@@ -358,6 +362,7 @@ class Contest {
       seconds: env.COUNTDOWN_SECONDS,
       startsAt: now() + ms,
       serverNow: now(),
+      preload: imageUrlsOf(this.questions[this.qIndex]),   // picture addresses of the coming question (may be empty)
     };
     this.toAll('question:countdown', this.countdown);
     this.timer = setTimeout(() => this.showQuestion(), ms);
@@ -533,7 +538,8 @@ class Contest {
   updateSettings(patch) {
     return this.exclusive(async () => {
       if (this.status === 'ended') throw new AppError(410, 'This contest has ended', 'ENDED');
-      const next = normalizeSettings(this.type, { ...this.settings, ...patch });
+      const next = normalizeSettings(this.type, { ...this.settings, ...patch }, this.playerLimit);
+      assertWithinLimit(this.type, next, this.playerLimit);
       this.validateCapacity(next);
       this.settings = next;
       this.queueDb(() => query(
@@ -812,6 +818,8 @@ class Contest {
       type: Q.type,                                  // 'mcq' -> options, 'subjective' -> input field
       text: Q.text,
       options: Q.type === 'mcq' ? Q.options : null,
+      image: Q.image ?? null,                          // { imageId, url, alt, width, height } or null
+      optionImages: Q.type === 'mcq' ? Q.optionImages ?? null : null,   // { A, B, C, D } each an image or null
       category: Q.category,
       difficulty: Q.difficulty,
       startedAt: q.startedAt,
@@ -914,6 +922,7 @@ class Contest {
       raisedCount: this.raisedCount(),
       settings: this.settings,
       capacity: this.capacity,
+      playerLimit: this.playerLimit,
       totalQuestions: this.questions.length,
       questionIndex: this.qIndex,
       participants: this.activeParticipants().map((p) => this.adminView(p)),

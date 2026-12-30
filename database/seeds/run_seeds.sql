@@ -1,7 +1,7 @@
 -- ============================================================
 -- Runs every seed file in the correct order.
 -- Run from the folder that contains the seed files:
---   psql -U <user> -d brainblitz -f run_seeds.sql
+--   psql -U <user> -d medhavega -f run_seeds.sql
 --
 -- Prerequisites (already applied): schema_postgres.sql,
 --   001_soft_delete.sql, 002_partition_answers.sql

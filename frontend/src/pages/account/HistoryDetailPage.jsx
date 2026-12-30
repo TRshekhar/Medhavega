@@ -1,3 +1,4 @@
+import Pic from '../../components/ui/Pic.jsx';
 import { Link, useParams } from 'react-router-dom';
 import PageHeader from '../../components/ui/PageHeader.jsx';
 import Container from '../../components/ui/Container.jsx';
@@ -123,7 +124,10 @@ export default function HistoryDetailPage() {
                   {questions.map((row) => (
                     <tr key={row.position} className="border-b border-line align-top last:border-b-0">
                       <td className="px-4 py-3 font-mono">{row.position}</td>
-                      <td className="px-4 py-3 font-semibold">{dash(row.questionText)}</td>
+                      <td className="px-4 py-3 font-semibold">
+                        {dash(row.questionText)}
+                        {row.image && <Pic image={row.image} zoom className="mt-2 block" imgClassName="max-h-20 w-auto rounded-sm border border-line" />}
+                      </td>
                       <td className="px-4 py-3">{dash(row.answered)}</td>
                       <td className="px-4 py-3">{dash(row.correct)}</td>
                       <td className="px-4 py-3">{seconds(row.avgCorrectMs)}</td>

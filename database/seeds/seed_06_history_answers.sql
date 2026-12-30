@@ -59,7 +59,7 @@ SELECT date_trunc('month', h.started_at AT TIME ZONE 'UTC')::date,
     ('2026-10-25 09:30:00+00', 'Diya',  'Evaluate the integral of 3x^2 dx from 0 to 2', 140, 85000, '8', true),
     ('2026-10-25 09:30:00+00', 'Kabir', 'Evaluate the integral of 3x^2 dx from 0 to 2', 140,  NULL, NULL, NULL)
   ) AS v(contest_start, participant_name, question_text, shown_at_sec, took_ms, selected_answer, is_correct)
-  JOIN users u                ON u.email = 'teacher@brainblitz.dev'
+  JOIN users u                ON u.email = 'teacher@medhavega.dev'
   JOIN history h              ON h.user_id = u.user_id AND h.started_at = v.contest_start::timestamptz
   JOIN history_participants p ON p.contest_id = h.contest_id AND p.display_name = v.participant_name
   JOIN questions q            ON q.user_id = u.user_id AND q.question_text = v.question_text

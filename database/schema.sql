@@ -1,6 +1,6 @@
 -- ============================================================
--- BrainBlitz Database Schema (PostgreSQL 14+)
--- Run with:  psql -U OmPrakash -d brainblitz -f schema.sql
+-- Medhavega Database Schema (PostgreSQL 14+)
+-- Run with:  psql -U OmPrakash -d medhavega -f schema.sql
 -- ============================================================
 
 BEGIN;
@@ -155,7 +155,7 @@ CREATE TABLE history (
     contest_id        BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id           BIGINT   NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,  -- host
     contest_type      TEXT     NOT NULL CHECK (contest_type IN ('versus', 'test')),
-    num_participants  SMALLINT NOT NULL CHECK (num_participants BETWEEN 2 AND 50),
+    num_participants  SMALLINT NOT NULL CHECK (num_participants BETWEEN 2 AND 1000),
     status            TEXT     NOT NULL DEFAULT 'scheduled'
                                CHECK (status IN ('scheduled', 'live', 'finished', 'cancelled')),
     started_at        TIMESTAMPTZ NOT NULL DEFAULT now(),

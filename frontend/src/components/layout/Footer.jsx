@@ -14,9 +14,18 @@ export default function Footer() {
             </Link>
           ))}
         </nav>
-        <small className="font-mono text-xs text-muted">
-          © {new Date().getFullYear()} {site.brand.name}
-        </small>
+        <div className="flex items-center gap-4">
+          <img
+            src="/Medhavega_Primary_Logo.svg"
+            alt={`${site.brand.name} - Assessment, simplified.`}
+            width="132"
+            height="40"
+            className="h-10 w-auto rounded-md"
+          />
+          <small className="font-mono text-xs text-muted">
+            © {new Date().getFullYear()} {site.brand.name}
+          </small>
+        </div>
       </Container>
     </footer>
   );

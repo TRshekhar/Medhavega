@@ -80,6 +80,33 @@ function createAdminRouter({ liveStats = () => ({ connectedSockets: 0, contests:
     }),
   );
 
+  // users and the number of players each may allow in a contest he organizes
+  router.get(
+    '/users',
+    validate({
+      query: z.object({
+        search: z.string().trim().max(100).optional(),
+        limit: z.coerce.number().int().min(1).max(100).default(25),
+        offset: z.coerce.number().int().min(0).default(0),
+      }),
+    }),
+    asyncHandler(async (req, res) => ok(res, await svc.listUsers(req.query))),
+  );
+
+  router.patch(
+    '/users/:userId/limits',
+    validate({
+      params: z.object({ userId: z.string().regex(/^\d+$/, 'Invalid user id') }),
+      // null = back to the server default
+      // send one or both: maxParticipants (null = server default) and questionQuota (questions he may store)
+      body: z.object({
+        maxParticipants: z.number().int().min(2).nullable().optional(),
+        questionQuota: z.number().int().min(0).max(1_000_000).optional(),
+      }).strict().refine((b) => b.maxParticipants !== undefined || b.questionQuota !== undefined, 'Send maxParticipants and/or questionQuota'),
+    }),
+    asyncHandler(async (req, res) => ok(res, await svc.setUserLimits(req.params.userId, req.body))),
+  );
+
   // live = straight from memory, never cached
   router.get('/live', asyncHandler(async (_req, res) => ok(res, await svc.live(liveStats))));
 

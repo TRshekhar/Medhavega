@@ -22,6 +22,9 @@ import { ROUTES } from '../../config/routes';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import { useAccountPrefs } from '../../hooks/useAccountPrefs';
 import { usualParts } from '../../utils/accountPrefs';
+import DemoSection from './DemoSection.jsx';
+import TourWelcome from '../../components/tour/TourWelcome.jsx';
+import { useTour } from '../../context/TourContext.jsx';
 
 const copy = app.home;
 
@@ -44,6 +47,7 @@ export default function HomePage() {
   const open = useApi(listContests, [], { key: 'contests' });
   const toast = useToast();
   const [account] = useAccountPrefs();
+  const tourState = useTour();
   const [cancelling, setCancelling] = useState('');
   // Opens a saved contest again. Multi device: its QR page, to open the lobby. Single device: the Arena,
   // from the start if it was never started, or where it stopped if it is live.
@@ -112,6 +116,8 @@ export default function HomePage() {
   const usual = account.remember ? usualParts(account) : null;
   const hosted = profile.data?.stats?.contestsHosted;
   const openNow = profile.data?.stats?.contestsOpen;
+  // Offered once, to someone who has not hosted a contest yet (and not while another pop-up or the tour is open).
+  const offerTour = tourState.status === 'idle' && profile.data !== undefined && profile.data !== null && !profile.loading && Number(profile.data?.stats?.contestsHosted ?? 0) === 0 && !useMockApi;
   const stats = [
     { value: hosted ?? rows.length, label: copy.stats.played },
     { value: openNow ?? (open.data || []).length, label: copy.stats.multi },
@@ -121,6 +127,7 @@ export default function HomePage() {
 
   return (
     <>
+      <TourWelcome open={offerTour} />
       <Container className="pb-5 pt-9">
         <h1 className="text-[clamp(1.9rem,4vw,2.7rem)] leading-[1.06]">
           {greeting()}, {first}.
@@ -129,7 +136,7 @@ export default function HomePage() {
 
       <Container className="flex flex-col gap-8">
         <div className={features.subscriptions ? 'grid gap-5 md:grid-cols-[1.6fr_1fr]' : ''}>
-          <div className="flex min-w-0 flex-col gap-4 rounded-lg bg-action p-7 text-white">
+          <div data-tour="home-create" className="flex min-w-0 flex-col gap-4 rounded-lg bg-action p-7 text-white">
             <h2 className="text-2xl text-white">{copy.startTitle}</h2>
             <p className="max-w-[46ch] text-[#CBD6F2]">{copy.startText}</p>
             <div className="flex flex-wrap gap-3">
@@ -167,6 +174,8 @@ export default function HomePage() {
             </Card>
           )}
         </div>
+
+        <DemoSection />
 
         {(resume || lastDone || usual) && (
           <section className="flex flex-col gap-3" aria-label={copy.continue.title}>

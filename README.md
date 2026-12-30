@@ -62,7 +62,7 @@ It supports both **same-screen split play** and **multi-device play via QR code*
 ## Project Structure
 
 ```
-BrainBlitz/
+Medhavega/
 ├── public/
 │   ├── index.html
 │   └── favicon.ico

@@ -127,7 +127,7 @@ export default function ScanQrPage() {
   return (
     <>
       <PageHeader eyebrow={copy.eyebrow} title={name || created.name || copy.title} subtitle={isVersus ? copy.subtitleVersus : copy.subtitleTest}>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-4 flex flex-wrap items-center gap-3" data-tour="qr-codes-info">
           {code && <Chip tone="action">{copy.joinCode} {code}</Chip>}
           {setup.pin && <Chip tone="neutral">{copy.pin} {setup.pin}</Chip>}
           {lobby.status === 'offline' && <Chip tone="warn">{copy.offline}</Chip>}
@@ -219,7 +219,7 @@ export default function ScanQrPage() {
             )}
 
             {isVersus ? (
-              <div className="grid items-start gap-5 md:grid-cols-2">
+              <div className="grid items-start gap-5 md:grid-cols-2" data-tour="qr-cards">
                 {[1, 2].map((team) => (
                   <GroupCard
                     key={team}
@@ -240,7 +240,7 @@ export default function ScanQrPage() {
                 ))}
               </div>
             ) : (
-              <div className="mx-auto w-full max-w-[520px]">
+              <div className="mx-auto w-full max-w-[520px]" data-tour="qr-cards">
                 <GroupCard label={copy.everyone} link={base} tone="blue" people={lobby.participants} max={limit} full={lobby.isFull(0)} onRemove={lobby.kick} onBan={lobby.ban} onCopy={copyLink} />
               </div>
             )}
@@ -260,7 +260,7 @@ export default function ScanQrPage() {
             )}
 
             <div className="flex flex-wrap items-center gap-3">
-              <Button sound="start" variant="success" size="lg" disabled={!ready || starting || lobby.status !== 'ready'} onClick={start}>{starting ? '…' : copy.startContest}</Button>
+              <Button sound="start" data-tour="qr-start" variant="success" size="lg" disabled={!ready || starting || lobby.status !== 'ready'} onClick={start}>{starting ? '…' : copy.startContest}</Button>
               <Button to={ROUTES.dashboard} variant="ghost">{copy.back}</Button>
               {!ready && <p className="text-sm text-muted">{isVersus ? copy.needBothTeams : copy.needPlayer}</p>}
             </div>

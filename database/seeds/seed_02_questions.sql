@@ -1,5 +1,5 @@
 -- ============================================================
--- Seed 02: questions  (15 default math questions for teacher@brainblitz.dev)
+-- Seed 02: questions  (15 default math questions for teacher@medhavega.dev)
 -- Requires: seed_01_users.sql
 -- Safe to re-run: a question with the same text for the same user is skipped.
 -- ideal_time_seconds is filled automatically (estimated from type + difficulty).
@@ -63,7 +63,7 @@ SELECT u.user_id, v.question_text, v.question_type, v.difficulty, v.category,
         NULL, NULL, NULL, NULL, '12', 30)
  ) AS v(question_text, question_type, difficulty, category,
         option_a, option_b, option_c, option_d, correct_answer, default_time_seconds)
- WHERE u.email = 'teacher@brainblitz.dev'
+ WHERE u.email = 'teacher@medhavega.dev'
    AND NOT EXISTS (
         SELECT 1 FROM questions q
          WHERE q.user_id = u.user_id AND q.question_text = v.question_text
